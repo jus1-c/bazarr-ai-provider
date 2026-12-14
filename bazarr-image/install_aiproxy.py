@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 import shutil
 import time
 
@@ -34,16 +35,21 @@ def patch_frontend_provider_list() -> None:
     if not frontend_dir.exists():
         return
 
+    # The frontend build switches between "..." and template literals across Bazarr releases.
+    provider_re = re.compile(r'\{key:[`\'"]addic7ed[`\'"]')
+    already_re = re.compile(r'\{key:[`\'"]aiproxy[`\'"]')
+
     patched = False
     for js_file in frontend_dir.glob("*.js"):
         content = js_file.read_text(encoding="utf-8", errors="ignore")
-        if 'key:"aiproxy"' in content:
+        if already_re.search(content):
             patched = True
             continue
-        needle = '{key:"addic7ed"'
-        if needle not in content:
+        match = provider_re.search(content)
+        if not match:
             continue
-        js_file.write_text(content.replace(needle, AIPROXY_UI_ENTRY + needle, 1), encoding="utf-8")
+        start = match.start()
+        js_file.write_text(content[:start] + AIPROXY_UI_ENTRY + content[start:], encoding="utf-8")
         patched = True
 
     if not patched:
